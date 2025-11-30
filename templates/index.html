@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JG University Chatbot</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="chat-container">
+    <header class="chat-header">
+      <h2>JG University Chatbot</h2>
+      <p>Ask about admissions, exams, attendance, placements & more</p>
+    </header>
+
+    <div id="chat-box" class="chat-box"></div>
+
+    <div class="suggested-questions" id="suggested-questions"></div>
+
+    <div class="chat-input">
+      <input type="text" id="message" placeholder="Type your question..." autocomplete="off">
+      <button id="send">Send</button>
+    </div>
+  </div>
+
+<script>
+const chatBox = document.getElementById('chat-box');
+const messageInput = document.getElementById('message');
+const sendBtn = document.getElementById('send');
+const suggestedDiv = document.getElementById('suggested-questions');
+
+// Predefined initial questions
+let quickQuestions = [
+  "What courses does JG University offer?",
+  "Where is JG University located?",
+  "How do I check attendance?",
+  "Tell me about placements",
+  "What is the admission process?"
+];
+
+// Render suggested questions
+function renderQuickQuestions() {
+  suggestedDiv.innerHTML = '';
+  quickQuestions.forEach(q => {
+    const btn = document.createElement('button');
+    btn.classList.add('quick-btn');
+    btn.innerText = q;
+    btn.addEventListener('click', () => askBot(q));
+    suggestedDiv.appendChild(btn);
+  });
+}
+
+// Add chat message
+function addMessage(text, sender='user') {
+  const msgEl = document.createElement('div');
+  msgEl.classList.add('message', sender);
+  msgEl.innerText = text;
+  chatBox.appendChild(msgEl);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+// Update suggested questions dynamically based on bot replies
+function updateQuickQuestions(botReply) {
+  // Example: show related questions depending on keywords
+  const suggestions = [];
+  const lower = botReply.toLowerCase();
+  if (lower.includes('admission')) suggestions.push("How can I apply online?", "Eligibility criteria for UG/PG?");
+  if (lower.includes('attendance')) suggestions.push("Minimum attendance required?", "How to check my attendance?");
+  if (lower.includes('placements')) suggestions.push("Internship opportunities?", "Placement cell contact?");
+  if (lower.includes('library')) suggestions.push("Library timings?", "How to borrow books?");
+  
+  // Keep some general questions
+  suggestions.push("What courses does JG University offer?");
+  suggestions.push("Where is JG University located?");
+
+  quickQuestions = suggestions.slice(0, 5); // max 5
+  renderQuickQuestions();
+}
+
+// Send question to backend
+async function askBot(msg) {
+  addMessage(msg, 'user');
+  addMessage("Typing...", 'bot typing');
+
+  try {
+    const resp = await fetch('/ask', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: msg})
+    });
+    const data = await resp.json();
+    document.querySelectorAll('.bot.typing').forEach(n => n.remove());
+
+    if (data && data.success) {
+      addMessage(data.reply, 'bot');
+      updateQuickQuestions(data.reply);
+    } else {
+      addMessage(data.reply || "Sorry, I couldn't understand.", 'bot');
+    }
+  } catch (err) {
+    document.querySelectorAll('.bot.typing').forEach(n => n.remove());
+    addMessage("Network error. Backend not running?", 'bot');
+    console.error(err);
+  }
+}
+
+// Event listeners
+sendBtn.addEventListener('click', () => {
+  const msg = messageInput.value.trim();
+  if (!msg) return;
+  askBot(msg);
+  messageInput.value = '';
+});
+
+messageInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendBtn.click();
+});
+
+// Initial message
+addMessage("Hello! I'm your JG University virtual assistant. Ask me anything about the college.", 'bot');
+renderQuickQuestions();
+</script>
+</body>
+</html>
